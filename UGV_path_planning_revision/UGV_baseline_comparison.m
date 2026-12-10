@@ -1,9 +1,10 @@
-function results = UGV_baseline_comparison(sourceFile)
+function [results, figureHandle] = UGV_baseline_comparison(sourceFile)
 %UGV_BASELINE_COMPARISON A* and Basic Theta* on the manuscript's UGV grid.
-%   RESULTS = UGV_BASELINE_COMPARISON() reads the original MATLAB file from
-%   the same folder. Pass a source filename to use a different location.
-%   Paths are returned as [row, column] pairs. Metrics are in cells and
-%   degrees. Uses base MATLAB functions, with no additional toolbox needed.
+%   [RESULTS, FIGUREHANDLE] = UGV_BASELINE_COMPARISON() reads the original
+%   simulation file from the same folder and opens a path comparison figure.
+%   Pass a source filename to use a different location. Paths are returned
+%   as [row, column] pairs. Metrics are in cells and degrees. No extra
+%   MATLAB toolbox is required.
 
     if nargin == 0
         sourceFile = fullfile(fileparts(mfilename('fullpath')), ...
@@ -33,6 +34,52 @@ function results = UGV_baseline_comparison(sourceFile)
         fprintf('  Path [row, column]:\n');
         disp(path);
     end
+    figureHandle = plotComparison(scene, results);
+end
+
+function fig = plotComparison(scene, results)
+    % The original simulation uses column on the x-axis and row on the y-axis.
+    map = double(scene.occupied);
+    map(scene.obstacles) = 2;
+    mapColors = [1.00 1.00 1.00; 0.83 0.87 0.91; 0.22 0.24 0.28];
+
+    fig = figure('Name', 'UGV path comparison', 'NumberTitle', 'off', ...
+        'Color', 'w', 'Position', [100 100 880 590]);
+    ax = axes('Parent', fig);
+    imagesc(ax, map);
+    colormap(ax, mapColors);
+    caxis(ax, [-0.5 2.5]);
+    axis(ax, 'image');
+    set(ax, 'YDir', 'normal', 'Layer', 'top', ...
+        'XTick', 1:2:scene.side, 'YTick', 1:2:scene.side);
+    grid(ax, 'on');
+    hold(ax, 'on');
+
+    aStar = plot(ax, results(1).path(:, 2), results(1).path(:, 1), '-o', ...
+        'Color', [0.10 0.32 0.70], 'LineWidth', 1.7, 'MarkerSize', 3);
+    thetaStar = plot(ax, results(2).path(:, 2), results(2).path(:, 1), '--s', ...
+        'Color', [0.76 0.23 0.07], 'LineWidth', 2.0, 'MarkerSize', 5, ...
+        'MarkerFaceColor', 'w');
+    startMarker = plot(ax, scene.start(2), scene.start(1), 'o', ...
+        'Color', [0.12 0.36 0.23], 'MarkerFaceColor', [0.34 0.72 0.51], 'MarkerSize', 8);
+    goalMarker = plot(ax, scene.goal(2), scene.goal(1), 'p', ...
+        'Color', [0.52 0.30 0.05], 'MarkerFaceColor', [0.98 0.73 0.26], 'MarkerSize', 11);
+    % Proxy markers label the two occupied cell types without drawing extra cells.
+    obstacles = plot(ax, NaN, NaN, 's', 'Color', mapColors(3, :), ...
+        'MarkerFaceColor', mapColors(3, :), 'MarkerSize', 7);
+    inflated = plot(ax, NaN, NaN, 's', 'Color', mapColors(2, :), ...
+        'MarkerFaceColor', mapColors(2, :), 'MarkerSize', 7);
+
+    xlabel(ax, 'Grid column');
+    ylabel(ax, 'Grid row');
+    title(ax, 'A* and Basic Theta* paths');
+    legend(ax, [aStar, thetaStar, startMarker, goalMarker, obstacles, inflated], ...
+        {sprintf('A* (%.3f cells, %d turns)', results(1).length, results(1).turnCount), ...
+         sprintf('Basic Theta* (%.3f cells, %d turns)', results(2).length, results(2).turnCount), ...
+         'Start', 'Goal', 'Original obstacle', 'Inflated area'}, ...
+        'Location', 'eastoutside', 'Interpreter', 'none');
+    hold(ax, 'off');
+    drawnow;
 end
 
 function scene = readScenario(source)
